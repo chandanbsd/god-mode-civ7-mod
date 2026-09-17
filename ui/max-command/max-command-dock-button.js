@@ -1,5 +1,3 @@
-import Panel from '/core/ui/panel-support.js';
-
 const XP_GRANT_AMOUNT = 1000000;
 const MAX_PROMOTION_ITERATIONS = 160;
 const MAX_XP_TOPUPS = 4;
@@ -77,6 +75,7 @@ async function maxPromotions(commanderID) {
 }
 
 async function runMaxCommand() {
+    console.log("[Max Command] Button activated");
     const player = Players.get(GameContext.localPlayerID);
     if (!player) {
         console.error("[Max Command] No local player found");
@@ -103,29 +102,43 @@ async function runMaxCommand() {
     console.log(`[Max Command] Done - ${commanders.length} commander(s), ${totalGranted} promotion(s) granted`);
 }
 
-class MaxCommandPanel extends Panel {
-    onInitialize() {
-        console.log("[Max Command] Panel loaded");
+// Panels register via Controls.define/ContextManager.push for full "screens";
+// for a single always-present button, decorating the existing dock (the same
+// technique drongos-cheat-panel uses for its own dock button) is simpler and
+// doesn't need a custom panel/HTML file at all.
+class MaxCommandDockDecorator {
+    constructor(panel) {
+        this._panel = panel;
     }
-    onAttach() {
-        super.onAttach();
-        const button = this.Root.querySelector(".max-command-button");
-        button?.addEventListener("click", () => {
-            runMaxCommand();
+    beforeAttach() {}
+    afterAttach() {
+        this._panel.addButton({
+            tooltip: "LOC_MAX_COMMAND_BUTTON",
+            modifierClass: "max-command",
+            callback: runMaxCommand,
+            class: "max-command-dock-button",
         });
     }
+    beforeDetach() {}
+    afterDetach() {}
 }
 
-Controls.define('panel-max-command', {
-    createInstance: MaxCommandPanel,
-    description: 'Max Command button panel',
-    classNames: ['max-command-panel', 'top-16', 'left-16', 'absolute'],
-    content: ['fs://game/god-mode-civ7-mod/ui/max-command/max-command-panel.html'],
-    attributes: [],
-});
+// We don't ship an icon asset, so give the button's icon slot a visible glyph
+// via CSS instead (createButton() applies `.ssb__button-icon.<modifierClass>`).
+const style = document.createElement("style");
+style.textContent = `
+.ssb__button-icon.max-command::after {
+    content: "\\2605";
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    font-size: 20px;
+    color: #ffd700;
+}
+`;
+document.head.appendChild(style);
 
-// Self-mount: no dock/hotkey integration exists yet, so we just attach
-// directly to the document once this module loads. Unverified timing/path -
-// see README "Known unknowns".
-const maxCommandPanelElement = document.createElement('panel-max-command');
-document.body.appendChild(maxCommandPanelElement);
+console.log("[Max Command] Script loaded");
+Controls.decorate('panel-sub-system-dock', (panel) => new MaxCommandDockDecorator(panel));

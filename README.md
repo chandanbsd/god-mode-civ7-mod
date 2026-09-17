@@ -15,7 +15,7 @@ No game-data XML is touched — this is a pure UI/script mod.
 
 ## How it works
 
-All logic lives in [`ui/max-command/max-command-panel.js`](ui/max-command/max-command-panel.js):
+All logic lives in [`ui/max-command/max-command-dock-button.js`](ui/max-command/max-command-dock-button.js):
 
 - `maxPromotions(commanderID)` grants XP (`Units.changeExperience`) then
   loops the commander's promotion tree (`GameInfo.UnitPromotionClassSets` /
@@ -25,10 +25,35 @@ All logic lives in [`ui/max-command/max-command-panel.js`](ui/max-command/max-co
 - `runMaxCommand()` finds the local player's commanders
   (`player.Units.getUnitIds()` filtered to `unit.isCommanderUnit`), maxes
   each one's promotions, then sends `UNITCOMMAND_PACK_ARMY` for it.
+- `MaxCommandDockDecorator` adds a button (a gold star icon) to the game's
+  existing bottom dock via `Controls.decorate('panel-sub-system-dock', ...)`,
+  the same technique the real `drongos-cheat-panel` mod uses for its own dock
+  button. The dock's `addButton({ callback, ... })` fires `runMaxCommand()`
+  on click.
 
 This algorithm is ported from the real, working `carlos-cheat-menu` Steam
 Workshop mod's promotion-maxing logic; the army-assembly call mirrors the
 base game's own `army-panel.js` "Assemble Army" button.
+
+### What we tried first, and why it didn't work
+
+The first version of this mod registered a custom `Panel` component via
+`Controls.define(...)` and tried to mount it by directly doing
+`document.createElement('panel-max-command')` +
+`document.body.appendChild(...)`. It installed and parsed cleanly (confirmed
+via `Mods.sqlite` and `Modding.log`), but in-game testing showed **zero**
+console output from our script anywhere in `UI.log` — meaning it either
+never ran or never actually attached to anything visible.
+
+Reading `drongos-cheat-panel`'s full source (not just excerpts) showed the
+real pattern: this UI framework doesn't support wiring up a screen via plain
+DOM manipulation. Registered `Panel` components get mounted through
+`ContextManager.push(tagName, options)`, triggered by a hotkey or a dock
+button — never by `appendChild`. Since we only need one always-present
+button (not a whole toggleable screen), we dropped the `Panel`/HTML file
+entirely and instead decorate the existing dock panel directly — fewer
+moving parts than replicating `ContextManager.push`, and it's the exact
+proven mechanism the reference mod itself uses for its own dock button.
 
 ## Installing locally for testing
 
@@ -52,16 +77,12 @@ sqlite3 -readonly ~/Library/"Application Support"/"Civilization VII"/Mods.sqlite
 
 ## Known unknowns (to confirm by testing in-game)
 
-- **Whether the button actually appears on screen.** Nothing calls
-  `ContextManager.push` or injects into an existing dock yet — the panel
-  self-mounts by appending itself to `document.body` when the script loads.
-  If it doesn't show up, this is the first thing to fix.
-- **The `fs://game/...` content path.** `max-command-panel.js` references
-  `fs://game/god-mode-civ7-mod/ui/max-command/max-command-panel.html`, using
-  our own mod id. The one real reference mod we found that does this
-  (`drongos-cheat-panel`) oddly uses `base-standard` in that path instead of
-  its own mod id — unclear if that's required or an artifact of how it was
-  built. If the panel's content doesn't render, try mirroring that instead.
+- **Whether the dock button renders correctly.** `addButton()` expects a
+  `modifierClass` used to size/position an icon via CSS
+  (`.ssb__button-icon.<modifierClass>`); we don't ship a real icon asset, so
+  we inject a small `<style>` tag with a gold star glyph instead. This is a
+  reasonable guess, not confirmed — if the button shows up blank, the CSS
+  selector or specificity is the first thing to check.
 - **`UNITCOMMAND_PACK_ARMY`'s exact gather radius.** The game's own tooltip
   says "adjacent," but the precise rule is compiled into the native engine,
   not exposed in any data file.
