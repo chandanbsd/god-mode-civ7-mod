@@ -95,8 +95,9 @@ silently disappears.
      WHERE m.ModId = 'god-mode-civ7-mod';"
    ```
 
-   Expect one `game`-scope group with `UIScripts` and `ImportFiles` rows for
-   `ui/max-command/max-command-dock-button.js`.
+   Expect one `game`-scope group with `UpdateDatabase` rows for
+   `data/gameeffects.xml` and `data/traits.xml`, plus `UIScripts` and
+   `ImportFiles` rows for `ui/max-command/max-command-dock-button.js`.
 
 4. Check the mod is enabled in the game's **Add-Ons** screen. The game's own
    text calls it "add-ons" (for example "Mods can be enabled in the add-ons
@@ -193,11 +194,13 @@ git archive --format=zip --prefix=god-mode-civ7-mod/ \
 which gives the one-level layout from [section 4](#4-install-from-a-zip-for-other-people).
 Add `dist/` to `.gitignore` if you build zips regularly.
 
-Both commands were run and the contents inspected. The lean zip contains
-exactly:
+Both commands were run and the contents inspected (before the `data/` files
+were added). The lean zip should contain exactly what the game needs:
 
 ```
 god-mode-civ7-mod/god-mode-civ7-mod.modinfo
+god-mode-civ7-mod/data/gameeffects.xml
+god-mode-civ7-mod/data/traits.xml
 god-mode-civ7-mod/text/en_us/ModuleText.xml
 god-mode-civ7-mod/ui/max-command/max-command-dock-button.js
 ```
@@ -268,6 +271,7 @@ is closed.
 | In `Mods.sqlite`, but no star button | Are you **inside a game**? (`scope="game"`: it won't appear in menus.) Is the mod enabled in **Add-Ons**? Is `Disabled` `-1` in the database? Is the dock visible on the current screen? |
 | Mod worked yesterday, gone today | A game update can reset mod settings. The game shows a notice saying so and tells you to re-enable mods in the add-ons menu. |
 | Edited a file but nothing changed | Relaunch the game. If you copy-installed instead of symlinking, you're running the old copy. |
+| Food boost doesn't seem to do anything | It's untested. Start a **new** game first (we don't know how it behaves on existing saves). Check `Database.log` for errors from `data/gameeffects.xml` or `data/traits.xml`, and confirm the `UpdateDatabase` rows show up in the `Mods.sqlite` query. It only affects the human player. The human check is the least-proven piece; see [ARCHITECTURE.md](ARCHITECTURE.md#43-the-data-half-the-food-boost) for how to test without it. |
 | Button appears but nothing happens | Not always a bug. Each step is gated by the engine. With no commanders, promotions and army assembly do nothing; upgrades need the successor unit researched and enough gold; assembly only gathers *adjacent* units. |
 | Can't tell whether the script ran | Don't rely on `console.log`. See [section 3](#3-day-to-day-development-loop). Use the in-game result and the database queries instead. |
 | Zip installs but nothing loads | Check nesting. `.modinfo` must be exactly one folder below `Mods/`. |
@@ -305,6 +309,8 @@ We haven't done this and can't give verified steps. What we do know:
 
 **Not tested:**
 
+- The food boost (`data/`). It's new; the XML is well-formed and its IDs are
+  consistent, but nobody has seen it work in a game.
 - Copy-install or zip-install into `Mods/`.
 - Windows or Linux paths and behavior.
 - Hot reload (changes without a restart).

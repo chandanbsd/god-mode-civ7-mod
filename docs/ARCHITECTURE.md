@@ -25,16 +25,22 @@ of buttons for the tech tree, civics and so on). Clicking it runs three steps on
 3. **Assemble armies**: tell each commander to gather adjacent units into
    its army.
 
+Independently of the button, the mod also gives every city you own a large
+**food boost**, always on. That part is declarative data rather than script
+(see [section 4.3](#43-the-data-half-the-food-boost)).
+
 There is no server and no build step. The mod is **one manifest file, one
-JavaScript file and one text file**. The game loads the JavaScript into its
-own UI and the script talks to the game engine through global objects the
-engine provides.
+JavaScript file, two small data files and one text file**. The game loads the
+JavaScript into its own UI and the script talks to the game engine through
+global objects the engine provides. The data files are read by the game's
+mod loader and merged into its rules database.
 
 ```mermaid
 flowchart LR
     subgraph Mod["Our mod (this repo)"]
         M[god-mode-civ7-mod.modinfo<br/>manifest]
-        J[max-command-dock-button.js<br/>all the logic]
+        J[max-command-dock-button.js<br/>the button's logic]
+        D[data/*.xml<br/>food boost rules]
         T[ModuleText.xml<br/>display strings]
     end
     subgraph Game["Civilization VII"]
@@ -46,6 +52,8 @@ flowchart LR
     L -->|loads scripts in 'game' scope| UI
     J --> UI
     T --> L
+    D --> L
+    L -->|merges rules into database| E
     UI <-->|"globals: Players, Units,<br/>Game.UnitCommands, GameInfo"| E
 ```
 
@@ -90,9 +98,12 @@ Two consequences shape the whole design:
 ```
 god-mode-civ7-mod/
 ├── god-mode-civ7-mod.modinfo        # manifest: what the mod is and what to load
+├── data/
+│   ├── gameeffects.xml              # the food-boost modifiers (declarative rules)
+│   └── traits.xml                   # hooks them onto every major civ's leader trait
 ├── text/en_us/ModuleText.xml        # LOC_* display strings (mod name, tooltip)
 ├── ui/max-command/
-│   └── max-command-dock-button.js   # ALL the logic
+│   └── max-command-dock-button.js   # the button's logic
 ├── docs/ARCHITECTURE.md             # you are here
 ├── README.md                        # install + overview
 └── .gitignore
@@ -177,6 +188,10 @@ is present" (`<ModInUse>`).
 ```xml
 <ActionGroup id="god-mode-civ7-mod-actions" scope="game" criteria="always">
     <Actions>
+        <UpdateDatabase>
+            <Item>data/gameeffects.xml</Item>
+            <Item>data/traits.xml</Item>
+        </UpdateDatabase>
         <UIScripts><Item>ui/max-command/max-command-dock-button.js</Item></UIScripts>
         <ImportFiles><Item>ui/max-command/max-command-dock-button.js</Item></ImportFiles>
     </Actions>
@@ -188,6 +203,9 @@ This is the important part:
   scope is `shell`, which covers menus and the front end. Because our scope
   is `game`, the script does nothing at the main menu. It only loads once you
   start or load a game.
+- **`UpdateDatabase`** merges XML rows into the game's rules database when
+  the game session is configured. This is how the food boost gets in. See
+  [section 4.3](#43-the-data-half-the-food-boost).
 - **`UIScripts`** lists JavaScript the UI should run.
 - **`ImportFiles`** puts a file into the game's virtual filesystem. We list
   the script in both because every reference mod does. We haven't tested
@@ -210,6 +228,80 @@ We reached this design after a first attempt that registered a custom
 `Panel` and appended it to `document.body`. See
 [Design history](#9-design-history-and-an-honest-caveat) for what we do and
 don't actually know about why that was replaced.
+
+### 4.3 The data half: the food boost
+
+Everything so far describes the script. The food boost is a different kind of
+mod content: **declarative rules**, not code. If you've used CSS, think
+*selector + declaration*. If you've used a policy or rules engine, same idea.
+Each rule says *which things* it applies to, *under what conditions*, and
+*what to change*, and the engine keeps it applied without any code running.
+
+The rule is split across two files and a chain of three links:
+
+```mermaid
+flowchart LR
+    T["traits.xml<br/>TraitModifiers row"] -->|hooks onto every<br/>major civ leader| U
+    U["MOD_GOD_MODE_UNLIMITED_FOOD_UNLOCK<br/>EFFECT_ATTACH_MODIFIERS<br/>only if player is human"] -->|attaches| F
+    F["MOD_GOD_MODE_UNLIMITED_FOOD<br/>EFFECT_CITY_ADJUST_YIELD<br/>YIELD_FOOD +900%"] -->|applies to| C["every city the<br/>player owns"]
+```
+
+1. **The hook** (`data/traits.xml`): a `TraitModifiers` row attaches our first
+   modifier to `TRAIT_LEADER_MAJOR_CIV`, a trait every major civilization's
+   leader has. That's how a mod gets its rules to run at all, a bit like
+   registering a middleware.
+2. **The gate** (`MOD_GOD_MODE_UNLIMITED_FOOD_UNLOCK`): an
+   `EFFECT_ATTACH_MODIFIERS` modifier with a `REQUIREMENT_PLAYER_IS_HUMAN`
+   condition. Without the gate, the AI civs would get the boost too. When the
+   condition holds, it attaches the real modifier.
+3. **The effect** (`MOD_GOD_MODE_UNLIMITED_FOOD`): `collection` says what it
+   applies to (`COLLECTION_PLAYER_CITIES`: every city that player owns,
+   including ones founded later), `effect` says what to do
+   (`EFFECT_CITY_ADJUST_YIELD`), and the arguments say how
+   (`YieldType` = `YIELD_FOOD`, `Percent` = `900`).
+
+We copied this chain, including the `900`, from `player-only-cheat-projects`
+(a Steam Workshop mod on this machine). **That mod doesn't seem to work in
+practice, so it is not evidence that this chain does.** What we can say from
+the base game's own data:
+
+| Piece | Base-game evidence |
+|---|---|
+| `EFFECT_CITY_ADJUST_YIELD` on `COLLECTION_PLAYER_CITIES` | Firaxis's most common pairing for this effect (230 uses) |
+| `Percent` argument, `YIELD_FOOD` | 47 uses of `Percent` with this effect; food is a common yield |
+| `EFFECT_ATTACH_MODIFIERS` | Over 1,000 uses |
+| Trait hook (`TraitModifiers` row) | Used for the same kind of city-yield modifier 25 times |
+| `REQUIREMENT_PLAYER_IS_HUMAN` | **Used only twice**, both inverted ("is AI"), one on a unit modifier. Never on a player subject like ours, so this is the least-supported piece |
+
+If the boost does nothing in a new game, suspect the human check first. For a
+diagnostic run only, delete the `<SubjectRequirements>` block from
+`MOD_GOD_MODE_UNLIMITED_FOOD_UNLOCK` (this boosts the AI civs too) and see
+whether food changes.
+
+What to know before trusting it:
+
+- **"Unlimited" is a large multiplier, not infinity.** Yields are numbers, and
+  this adds a big percentage to a city's food. Change `Percent` in
+  `data/gameeffects.xml` to tune it. We haven't measured the exact in-game
+  multiplier. It only changes the food yield; anything else that limits city
+  growth is unchanged.
+- **It has not been tested in-game yet.** We've checked the XML is well-formed
+  and that every ID the files reference is defined, but not that the game
+  accepts it or what it does to a city.
+- **Existing saves are unproven.** What we know: save files record the IDs of
+  the mods that were enabled (the IDs appear as plain text inside the
+  `.Civ7Save` files, and the game's load screen tracks `requiredMods`), and on
+  a game load the log shows the loader applying each recorded mod's actions.
+  Our mod's ID is already in saves made while it was enabled, so loading one
+  should pull in our current data files. What we don't know is whether the
+  engine attaches a *newly added* trait modifier to a player who already exists
+  in a save. Test a new game first, then a copy of a save.
+- **Saves made with the boost will require the mod.** The game shows a "Mod
+  Missing" message for a save whose required mod isn't installed.
+- **No toggle.** It's on whenever the mod is enabled. Disable the mod in the
+  Add-Ons screen to turn it off.
+- Whether `REQUIREMENT_PLAYER_IS_HUMAN` means "the local player" or "any human
+  player" (matters only in multiplayer) is untested.
 
 ---
 
@@ -462,7 +554,9 @@ data mod).
 ## 8. What we have and haven't verified
 
 **Tested in-game by us:** the mod loads, the dock button appears and works,
-and the three steps do their jobs.
+and the three steps do their jobs. **The food boost has not been tested
+in-game yet.** It was added afterwards and has only been checked for
+well-formed XML and consistent IDs.
 
 **Verified by inspecting files** (`Mods.sqlite`, `Modding.log`): the manifest
 parses, our `ActionGroup` registers, and our script is listed as a
@@ -471,6 +565,10 @@ parses, our `ActionGroup` registers, and our script is listed as a
 **Taken from reference code, not independently tested:**
 
 - `player.Units.getUnitIds()` excluding packed units.
+- The food-boost chain: copied from `player-only-cheat-projects`, which
+  doesn't seem to work. Most pieces also appear in the base game's data (see
+  [section 4.3](#43-the-data-half-the-food-boost)), but the human check on a
+  player subject doesn't.
 - That commands apply asynchronously. The reference mods poll for the result
   after sending, which is why we wait between commands.
 - The meaning of the sentinel args (`-9999`, `-1`).

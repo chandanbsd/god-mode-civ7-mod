@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GameEffects xmlns="GameEffects">
+    <!-- Gate: only attach the real effect to the human player, not AI civs. -->
+    <Modifier id="MOD_GOD_MODE_UNLIMITED_FOOD_UNLOCK" collection="COLLECTION_OWNER" effect="EFFECT_ATTACH_MODIFIERS">
+        <SubjectRequirements>
+            <Requirement type="REQUIREMENT_PLAYER_IS_HUMAN"/>
+        </SubjectRequirements>
+        <Argument name="ModifierId">MOD_GOD_MODE_UNLIMITED_FOOD</Argument>
+    </Modifier>
+
+    <!-- The actual boost: every city the player owns, now and in the future. -->
+    <Modifier id="MOD_GOD_MODE_UNLIMITED_FOOD" collection="COLLECTION_PLAYER_CITIES" effect="EFFECT_CITY_ADJUST_YIELD">
+        <Argument name="YieldType">YIELD_FOOD</Argument>
+        <Argument name="Percent">900</Argument>
+    </Modifier>
+</GameEffects>

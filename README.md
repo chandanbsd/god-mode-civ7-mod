@@ -16,7 +16,9 @@ A learning-project Civilization VII mod. One button, "Max Command," that:
    `UNITCOMMAND_PACK_ARMY` command the base game's own "Assemble Army" button
    uses, gathering eligible adjacent units onto the commander.
 
-No game-data XML is touched — this is a pure UI/script mod.
+Separately from the button, the mod gives every city you own a large food
+boost. That part is data, not script: a human-only `EFFECT_CITY_ADJUST_YIELD`
+modifier in [`data/`](data/), always on. It has not been tested in-game yet.
 
 ## Documentation
 

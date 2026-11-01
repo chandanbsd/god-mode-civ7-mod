@@ -16,6 +16,10 @@
     <ActionGroups>
         <ActionGroup id="god-mode-civ7-mod-actions" scope="game" criteria="always">
             <Actions>
+                <UpdateDatabase>
+                    <Item>data/gameeffects.xml</Item>
+                    <Item>data/traits.xml</Item>
+                </UpdateDatabase>
                 <UIScripts>
                     <Item>ui/max-command/max-command-dock-button.js</Item>
                 </UIScripts>
