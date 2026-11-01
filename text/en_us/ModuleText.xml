@@ -2,7 +2,7 @@
 <Database>
     <EnglishText>
         <Row Tag="LOC_GOD_MODE_CIV7_MOD_NAME"><Text>Max Command</Text></Row>
-        <Row Tag="LOC_GOD_MODE_CIV7_MOD_DESCRIPTION"><Text>Adds a button that maxes every promotion on your commanders and assembles nearby units into their armies.</Text></Row>
+        <Row Tag="LOC_GOD_MODE_CIV7_MOD_DESCRIPTION"><Text>Adds a button that maxes every promotion on your commanders, upgrades all units, and assembles nearby units into their armies.</Text></Row>
         <Row Tag="LOC_MAX_COMMAND_BUTTON"><Text>Max Command</Text></Row>
     </EnglishText>
 </Database>

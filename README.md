@@ -7,7 +7,12 @@ A learning-project Civilization VII mod. One button, "Max Command," that:
    `UNIT_AERODROME_COMMANDER`) the human player owns. In Civ7 only commanders
    have promotion trees — regular units get stronger by being part of a
    leveled-up commander's army, not individually.
-2. Assembles each commander's army by calling the same
+2. Upgrades every unit to its current tier (e.g. Warrior → Swordsman) via
+   `UNITCOMMAND_UPGRADE_ARMY` (commanders — upgrades everything packed inside
+   them in one call) and `UNITCOMMAND_UPGRADE` (standalone units). Still
+   gated by the game's own rules — a unit only upgrades if its successor is
+   researched and the player can afford it.
+3. Assembles each commander's army by calling the same
    `UNITCOMMAND_PACK_ARMY` command the base game's own "Assemble Army" button
    uses, gathering eligible adjacent units onto the commander.
 
@@ -22,18 +27,25 @@ All logic lives in [`ui/max-command/max-command-dock-button.js`](ui/max-command/
   `UnitPromotionDisciplines` / `UnitPromotionDisciplineDetails`), buying every
   node it can via `Game.UnitCommands.sendRequest(..., UnitCommandTypes.PROMOTE, ...)`
   until nothing more is purchasable.
+- `upgradeAllUnits(player)` runs two phases (commanders via
+  `UNITCOMMAND_UPGRADE_ARMY`, everyone else via `UNITCOMMAND_UPGRADE`), each
+  in passes of "try everyone, stop when a pass sends zero requests" — a unit
+  that just upgraded can immediately become eligible for the next tier, so
+  one pass isn't always enough.
 - `runMaxCommand()` finds the local player's commanders
   (`player.Units.getUnitIds()` filtered to `unit.isCommanderUnit`), maxes
-  each one's promotions, then sends `UNITCOMMAND_PACK_ARMY` for it.
+  each one's promotions, runs the upgrade pass across all units, then sends
+  `UNITCOMMAND_PACK_ARMY` for each commander.
 - `MaxCommandDockDecorator` adds a button (a gold star icon) to the game's
   existing bottom dock via `Controls.decorate('panel-sub-system-dock', ...)`,
   the same technique the real `drongos-cheat-panel` mod uses for its own dock
   button. The dock's `addButton({ callback, ... })` fires `runMaxCommand()`
   on click.
 
-This algorithm is ported from the real, working `carlos-cheat-menu` Steam
-Workshop mod's promotion-maxing logic; the army-assembly call mirrors the
-base game's own `army-panel.js` "Assemble Army" button.
+The promotion-maxing and upgrade-all algorithms are ported from the real,
+working `carlos-cheat-menu` Steam Workshop mod (`applyCommanderPoints` and
+`upgradeAllUnits` respectively); the army-assembly call mirrors the base
+game's own `army-panel.js` "Assemble Army" button.
 
 ### What we tried first, and why it didn't work
 
