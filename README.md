@@ -18,6 +18,13 @@ A learning-project Civilization VII mod. One button, "Max Command," that:
 
 No game-data XML is touched — this is a pure UI/script mod.
 
+## Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): a detailed walkthrough of how the mod is
+  built, aimed at JavaScript/TypeScript developers who are new to game modding.
+- [docs/INSTALLING.md](docs/INSTALLING.md): installing, testing, packaging a zip,
+  uninstalling, and troubleshooting.
+
 ## How it works
 
 All logic lives in [`ui/max-command/max-command-dock-button.js`](ui/max-command/max-command-dock-button.js):
@@ -37,7 +44,7 @@ All logic lives in [`ui/max-command/max-command-dock-button.js`](ui/max-command/
   each one's promotions, runs the upgrade pass across all units, then sends
   `UNITCOMMAND_PACK_ARMY` for each commander.
 - `MaxCommandDockDecorator` adds a button (a gold star icon) to the game's
-  existing bottom dock via `Controls.decorate('panel-sub-system-dock', ...)`,
+  existing sub-system dock via `Controls.decorate('panel-sub-system-dock', ...)`,
   the same technique the real `drongos-cheat-panel` mod uses for its own dock
   button. The dock's `addButton({ callback, ... })` fires `runMaxCommand()`
   on click.
@@ -47,25 +54,19 @@ working `carlos-cheat-menu` Steam Workshop mod (`applyCommanderPoints` and
 `upgradeAllUnits` respectively); the army-assembly call mirrors the base
 game's own `army-panel.js` "Assemble Army" button.
 
-### What we tried first, and why it didn't work
+### Design history
 
-The first version of this mod registered a custom `Panel` component via
-`Controls.define(...)` and tried to mount it by directly doing
-`document.createElement('panel-max-command')` +
-`document.body.appendChild(...)`. It installed and parsed cleanly (confirmed
-via `Mods.sqlite` and `Modding.log`), but in-game testing showed **zero**
-console output from our script anywhere in `UI.log` — meaning it either
-never ran or never actually attached to anything visible.
+The first version registered a custom `Panel` via `Controls.define(...)` and
+tried to show it with `document.createElement('panel-max-command')` +
+`document.body.appendChild(...)`. We saw no console output from it and
+assumed it hadn't mounted, so we rebuilt the mod around the dock-decorator
+pattern that `drongos-cheat-panel` uses. That version works.
 
-Reading `drongos-cheat-panel`'s full source (not just excerpts) showed the
-real pattern: this UI framework doesn't support wiring up a screen via plain
-DOM manipulation. Registered `Panel` components get mounted through
-`ContextManager.push(tagName, options)`, triggered by a hotkey or a dock
-button — never by `appendChild`. Since we only need one always-present
-button (not a whole toggleable screen), we dropped the `Panel`/HTML file
-entirely and instead decorate the existing dock panel directly — fewer
-moving parts than replicating `ContextManager.push`, and it's the exact
-proven mechanism the reference mod itself uses for its own dock button.
+That diagnosis was weaker than it looked: we later found that our
+`console.log` output never reaches any game log even when the mod works, so
+the missing output proved nothing. We don't actually know whether the
+original approach would have failed. See
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#9-design-history-and-an-honest-caveat).
 
 ## Installing locally for testing
 
@@ -74,8 +75,10 @@ ln -s /Volumes/T7/dev/god-mode-civ7-mod \
   ~/Library/"Application Support"/"Civilization VII"/Mods/god-mode-civ7-mod
 ```
 
-Then launch Civ VII, open the in-game "Additional Content" mod manager, and
-enable `god-mode-civ7-mod`.
+Then launch Civ VII, check that `god-mode-civ7-mod` is enabled in the
+**Add-Ons** screen, and start a game. The star button only appears inside a
+game. Full steps, packaging and troubleshooting are in
+[docs/INSTALLING.md](docs/INSTALLING.md).
 
 To check whether the game discovered/parsed it without launching a game:
 
@@ -84,8 +87,10 @@ sqlite3 -readonly ~/Library/"Application Support"/"Civilization VII"/Mods.sqlite
   "SELECT ModId, Version, Disabled FROM Mods WHERE ModId='god-mode-civ7-mod';"
 ```
 
-`console.log`/`console.error` output from this mod lands in
-`~/Library/Application Support/Civilization VII/Logs/UI.log`.
+Don't rely on `console.log` to confirm the script ran: in our testing none of
+its output appeared in any file under
+`~/Library/Application Support/Civilization VII/Logs/`, even though the mod
+worked. Use `Mods.sqlite`, `Modding.log` and the in-game result instead.
 
 ## Known unknowns (to confirm by testing in-game)
 
